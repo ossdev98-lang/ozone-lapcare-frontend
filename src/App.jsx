@@ -46,6 +46,7 @@ const AdminReviews = lazy(() => import('./pages/admin/AdminReviews'))
 const AdminRepair = lazy(() => import('./pages/admin/AdminRepair'))
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'))
 const AdminHeroBanners = lazy(() => import('./pages/admin/AdminHeroBanners'))
+const AdminLicenses = lazy(() => import('./pages/admin/AdminLicenses'))
 
 const PageLoader = () => (
   <div className="min-h-[60vh] flex items-center justify-center">
@@ -151,6 +152,7 @@ export default function App() {
             <Route path="repair" element={<AdminRepair />} />
             <Route path="settings" element={<AdminSettings />} />
             <Route path="hero-banners" element={<AdminHeroBanners />} />
+            <Route path="licenses" element={<AdminLicenses />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />

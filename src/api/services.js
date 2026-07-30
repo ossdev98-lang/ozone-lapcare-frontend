@@ -159,6 +159,18 @@ export const heroBannerAPI = {
   delete: id => api.delete(`/admin/hero-banners/${id}`),
 }
 
+// Licenses
+export const licenseAPI = {
+  getAdmin: params => api.get('/admin/licenses', { params }),
+  getOne: id => api.get(`/admin/licenses/${id}`),
+  create: d => api.post('/admin/licenses', d),
+  update: (id, d) => api.put(`/admin/licenses/${id}`, d),
+  delete: id => api.delete(`/admin/licenses/${id}`),
+  regenerate: id => api.post(`/admin/licenses/${id}/regenerate`),
+  verify: deviceInfo => api.post('/licenses/verify', { deviceInfo }),
+  activate: (licenseKey, deviceInfo) => api.post('/licenses/activate', { licenseKey, deviceInfo }),
+}
+
 // Settings
 export const settingsAPI = {
   getPublic: () => api.get('/settings/public'),
