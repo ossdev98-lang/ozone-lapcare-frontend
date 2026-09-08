@@ -17,10 +17,11 @@ const sortOptions = [
 ]
 
 const priceRanges = [
-  ['0', '20000', 'Under Rs. 20K'],
-  ['20000', '50000', 'Rs. 20K - Rs. 50K'],
-  ['50000', '100000', 'Rs. 50K - Rs. 1L'],
-  ['100000', '', 'Rs. 1L+'],
+  ['15000', '20000', 'Rs. 15K - Rs. 20K'],
+  ['20000', '25000', 'Rs. 20K - Rs. 25K'],
+  ['25000', '30000', 'Rs. 25K - Rs. 30K'],
+  ['30000', '35000', 'Rs. 30K - Rs. 35K'],
+  ['35000', '40000', 'Rs. 35K - Rs. 40K'],
 ]
 
 const getFiltersFromParams = searchParams => {

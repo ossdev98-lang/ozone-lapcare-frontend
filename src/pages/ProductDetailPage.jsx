@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Helmet } from 'react-helmet-async'
-import { FiShoppingCart, FiHeart, FiStar, FiTruck, FiShield, FiRefreshCw, FiMinus, FiPlus, FiChevronRight } from 'react-icons/fi'
+import { FiShoppingCart, FiHeart, FiStar, FiTruck, FiShield, FiMinus, FiPlus, FiChevronRight } from 'react-icons/fi'
 import { useDispatch, useSelector } from 'react-redux'
 import { productAPI, reviewAPI, wishlistAPI, settingsAPI } from '../api/services'
 import { addToCart } from '../store/cartSlice'
@@ -243,7 +243,7 @@ export default function ProductDetailPage() {
 
                {/* Trust Badges */}
                <div className="grid grid-cols-3 gap-2 md:gap-3">
-                  {[[FiTruck, 'Free Delivery', `On orders ₹${freeShippingThreshold}+`], [FiShield, 'Genuine Product', 'Brand warranty'], [FiRefreshCw, 'Easy Returns', '7-day returns']].map(([Icon, title, sub]) => (
+                  {[[FiTruck, 'Free Delivery', `On orders ₹${freeShippingThreshold}+`], [FiShield, 'Genuine Product', 'Brand warranty']].map(([Icon, title, sub]) => (
                     <div key={title} className="glass-card p-2 md:p-3 text-center">
                       <Icon className="w-4 h-4 md:w-5 md:h-5 text-primary mx-auto mb-1" />
                       <p className="text-[10px] md:text-xs font-semibold text-[#111827] leading-tight">{title}</p>
