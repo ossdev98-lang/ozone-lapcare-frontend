@@ -67,10 +67,12 @@ export const orderAPI = {
   create: d => api.post('/orders', d),
   getMy: params => api.get('/orders', { params }),
   getOne: id => api.get(`/orders/${id}`),
+  update: (id, d) => api.put(`/admin/orders/${id}`, d),
   cancel: (id, d) => api.put(`/orders/${id}/cancel`, d),
   verifyPayment: d => api.post('/orders/verify-payment', d),
   getAll: params => api.get('/admin/orders', { params }),
   updateStatus: (id, d) => api.put(`/admin/orders/${id}/status`, d),
+  createManual: d => api.post('/admin/orders', d),
 }
 
 // Reviews

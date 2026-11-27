@@ -6,13 +6,16 @@ import {
   FiEye, FiX, FiTruck, FiSearch, FiShoppingBag,
   FiClock, FiCheckCircle, FiXCircle, FiPackage,
   FiChevronLeft, FiChevronRight, FiUser, FiMapPin,
-  FiCreditCard, FiCalendar, FiHash
+  FiCreditCard, FiCalendar, FiHash, FiPlus, FiPrinter,
+  FiEdit, FiArrowRight, FiArrowLeft, FiCpu,
+  FiCheck, FiAlertCircle, FiMail, FiPhone
 } from 'react-icons/fi'
 import { orderAPI } from '../../api/services'
 import { formatPrice, formatDate } from '../../utils/helpers'
 import Button from '../../components/ui/Button'
 import { TableRowSkeleton } from '../../components/ui/Skeleton'
 import toast from 'react-hot-toast'
+import logo from '../../assets/logo.png'
 
 const statuses = ['pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'returned']
 
@@ -103,6 +106,48 @@ export default function AdminOrders() {
   const [newStatus, setNewStatus] = useState('')
   const [tracking, setTracking] = useState('')
 
+  // Manual Order Modal State
+  const [showManualOrder, setShowManualOrder] = useState(false)
+  const [manualOrderStep, setManualOrderStep] = useState(1)
+  const [manualOrderData, setManualOrderData] = useState({
+    // Step 1: Order & Laptop Details
+    customerName: '',
+    customerEmail: '',
+    customerPhone: '',
+    laptopBrand: '',
+    laptopModel: '',
+    laptopSerial: '',
+    issueDescription: '',
+    serviceType: 'repair',
+    amount: '',
+    paymentMethod: 'cash on delivery',
+    // Step 2: Dispatch Details
+    dispatchToName: '',
+    dispatchToPhone: '',
+    dispatchToAddress: '',
+    dispatchToCity: '',
+    dispatchToState: '',
+    dispatchToPincode: '',
+    dispatchFromName: 'Ozone Lapcare',
+    dispatchFromPhone: '8962872285',
+    dispatchFromAddress: 'Silver Mall',
+    dispatchFromCity: 'Indore',
+    dispatchFromState: '',
+    dispatchFromPincode: '',
+    courierPartner: '',
+    trackingNumber: '',
+    dispatchNotes: '',
+  })
+  const [manualOrderErrors, setManualOrderErrors] = useState({})
+  const [creatingOrder, setCreatingOrder] = useState(false)
+  const [createdOrder, setCreatedOrder] = useState(null)
+
+  // Edit Order Modal State
+  const [editingOrder, setEditingOrder] = useState(null)
+  const [editFormData, setEditFormData] = useState({})
+  const [editErrors, setEditErrors] = useState({})
+  const [updatingOrder, setUpdatingOrder] = useState(false)
+
   // Debounced search (smooth UX for large tables)
   const [debouncedSearch, setDebouncedSearch] = useState(search)
   useEffect(() => {
@@ -179,6 +224,323 @@ export default function AdminOrders() {
 
   const openOrder = o => { setSelected(o); setNewStatus(o.status); setTracking(o.trackingNumber || '') }
 
+  // Manual Order Functions
+  const validateStep1 = () => {
+    const errors = {}
+    if (!manualOrderData.customerName.trim()) errors.customerName = 'Customer name is required'
+    if (!manualOrderData.customerEmail.trim()) errors.customerEmail = 'Customer email is required'
+    else if (!/\S+@\S+\.\S+/.test(manualOrderData.customerEmail)) errors.customerEmail = 'Invalid email format'
+    if (!manualOrderData.customerPhone.trim()) errors.customerPhone = 'Customer phone is required'
+    else if (!/^\d{10}$/.test(manualOrderData.customerPhone.replace(/\D/g, ''))) errors.customerPhone = 'Enter valid 10-digit phone'
+    if (!manualOrderData.laptopBrand.trim()) errors.laptopBrand = 'Laptop brand is required'
+    if (!manualOrderData.laptopModel.trim()) errors.laptopModel = 'Laptop model is required'
+    if (!manualOrderData.laptopSerial.trim()) errors.laptopSerial = 'Serial number is required'
+    if (!manualOrderData.amount || Number(manualOrderData.amount) <= 0) errors.amount = 'Valid amount is required'
+    setManualOrderErrors(errors)
+    return Object.keys(errors).length === 0
+  }
+
+  const validateStep2 = () => {
+    const errors = {}
+    if (!manualOrderData.dispatchToName.trim()) errors.dispatchToName = 'Recipient name is required'
+    if (!manualOrderData.dispatchToPhone.trim()) errors.dispatchToPhone = 'Recipient phone is required'
+    else if (!/^\d{10}$/.test(manualOrderData.dispatchToPhone.replace(/\D/g, ''))) errors.dispatchToPhone = 'Enter valid 10-digit phone'
+    if (!manualOrderData.dispatchToAddress.trim()) errors.dispatchToAddress = 'Address is required'
+    if (!manualOrderData.dispatchToCity.trim()) errors.dispatchToCity = 'City is required'
+    if (!manualOrderData.dispatchToState.trim()) errors.dispatchToState = 'State is required'
+    if (!manualOrderData.dispatchToPincode.trim()) errors.dispatchToPincode = 'Pincode is required'
+    else if (!/^\d{6}$/.test(manualOrderData.dispatchToPincode)) errors.dispatchToPincode = 'Enter valid 6-digit pincode'
+    setManualOrderErrors(errors)
+    return Object.keys(errors).length === 0
+  }
+
+  const handleManualOrderInput = (field, value) => {
+    setManualOrderData(prev => ({ ...prev, [field]: value }))
+    if (manualOrderErrors[field]) {
+      setManualOrderErrors(prev => ({ ...prev, [field]: '' }))
+    }
+  }
+
+  const nextStep = () => {
+    if (manualOrderStep === 1 && validateStep1()) {
+      setManualOrderStep(2)
+    } else if (manualOrderStep === 2 && validateStep2()) {
+      createManualOrder()
+    }
+  }
+
+  const prevStep = () => {
+    if (manualOrderStep > 1) setManualOrderStep(prev => prev - 1)
+  }
+
+  const createManualOrder = async () => {
+    setCreatingOrder(true)
+    try {
+      const orderData = {
+        customerName: manualOrderData.customerName,
+        customerEmail: manualOrderData.customerEmail,
+        customerPhone: manualOrderData.customerPhone,
+        laptopDetails: {
+          brand: manualOrderData.laptopBrand,
+          model: manualOrderData.laptopModel,
+          serialNumber: manualOrderData.laptopSerial,
+          issueDescription: manualOrderData.issueDescription,
+        },
+        serviceType: manualOrderData.serviceType,
+        amount: Number(manualOrderData.amount),
+        paymentMethod: manualOrderData.paymentMethod,
+        dispatchDetails: {
+          to: {
+            name: manualOrderData.dispatchToName,
+            phone: manualOrderData.dispatchToPhone,
+            address: manualOrderData.dispatchToAddress,
+            city: manualOrderData.dispatchToCity,
+            state: manualOrderData.dispatchToState,
+            pincode: manualOrderData.dispatchToPincode,
+          },
+          from: {
+            name: manualOrderData.dispatchFromName,
+            phone: manualOrderData.dispatchFromPhone,
+            address: manualOrderData.dispatchFromAddress,
+            city: manualOrderData.dispatchFromCity,
+            state: manualOrderData.dispatchFromState,
+            pincode: manualOrderData.dispatchFromPincode,
+          },
+          courierPartner: manualOrderData.courierPartner,
+          trackingNumber: manualOrderData.trackingNumber,
+          notes: manualOrderData.dispatchNotes,
+        },
+        status: 'pending',
+        isManualOrder: true,
+      }
+
+      const res = await orderAPI.createManual(orderData)
+      setCreatedOrder(res.data.data)
+      toast.success('Manual order created successfully!')
+      qc.invalidateQueries(['admin-orders'])
+      setManualOrderStep(3) // Show success/print step
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to create order')
+    } finally {
+      setCreatingOrder(false)
+    }
+  }
+
+  const resetManualOrder = () => {
+    setShowManualOrder(false)
+    setManualOrderStep(1)
+    setManualOrderData({
+      customerName: '',
+      customerEmail: '',
+      customerPhone: '',
+      laptopBrand: '',
+      laptopModel: '',
+      laptopSerial: '',
+      issueDescription: '',
+      serviceType: 'repair',
+      amount: '',
+      paymentMethod: 'cash on delivery',
+      dispatchToName: '',
+      dispatchToPhone: '',
+      dispatchToAddress: '',
+      dispatchToCity: '',
+      dispatchToState: '',
+      dispatchToPincode: '',
+      dispatchFromName: 'Ozone Lapcare',
+      dispatchFromPhone: '8962872285',
+      dispatchFromAddress: 'Silver Mall',
+      dispatchFromCity: 'Indore',
+      dispatchFromState: '',
+      dispatchFromPincode: '',
+      courierPartner: '',
+      trackingNumber: '',
+      dispatchNotes: '',
+    })
+    setManualOrderErrors({})
+    setCreatedOrder(null)
+  }
+
+  const printOrder = (order) => {
+    const printWindow = window.open('', '_blank')
+    if (!printWindow) {
+      toast.error('Please allow pop-ups to print the dispatch slip')
+      return
+    }
+
+    const dispatchDetails = order.dispatchDetails || {}
+    const to = { ...(order.shippingAddress || {}), ...(dispatchDetails.to || {}) }
+    const from = dispatchDetails.from || {}
+    const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    })[char])
+    const addressLine = [
+      to.address || [to.line1, to.line2].filter(Boolean).join(', '),
+      [to.city, to.state, to.pincode].filter(Boolean).join(', '),
+    ].filter(Boolean).map(escapeHtml)
+    const fromAddressLine = [
+      from.address || 'Silver Mall',
+      from.city || 'Indore',
+      from.state,
+      from.pincode,
+    ].filter(Boolean).map(escapeHtml).join(', ')
+    const logoUrl = new URL(logo, window.location.href).href
+    
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <title>Order #${escapeHtml(order.orderNumber)} - Dispatch Slip</title>
+        <style>
+          @page { size: A4 landscape; margin: 0; }
+          * { box-sizing: border-box; }
+          html, body { width: 297mm; height: 210mm; margin: 0; }
+          body { font-family: Arial, sans-serif; color: #52697a; }
+          .sheet { position: relative; width: 297mm; height: 210mm; overflow: hidden; }
+          .logo { position: absolute; top: 9.5%; right: 7%; width: 37%; height: auto; }
+          .recipient, .sender { position: absolute; font-size: 17pt; line-height: 1.28; }
+          .recipient { top: 19%; left: 7.7%; max-width: 52%; }
+          .sender { top: 61.5%; right: 11.5%; max-width: 44%; }
+          .label { margin-bottom: 0.1em; }
+          .name { font-weight: 700; }
+          .address { margin-top: 0.12em; }
+          @media print {
+            html, body, .sheet { width: 297mm; height: 210mm; }
+            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          }
+        </style>
+      </head>
+      <body>
+        <main class="sheet">
+          <img class="logo" src="${logoUrl}" alt="Ozone Lapcare">
+          <section class="recipient">
+            <div class="label">To,</div>
+            <div class="name">${escapeHtml(to.name || order.customerName || '-')}</div>
+            ${addressLine.map(line => `<div class="address">${line}</div>`).join('')}
+            <div class="address">Contact - ${escapeHtml(to.phone || order.customerPhone || '-')}</div>
+          </section>
+          <section class="sender">
+            <div class="label">From,</div>
+            <div class="name">${escapeHtml(from.name || 'OZONE Lapcare')}</div>
+            <div class="address">${fromAddressLine}</div>
+            <div class="address">Contact - ${escapeHtml(from.phone || '8962872285')}</div>
+            <div class="address">www.ozonelapcare.com</div>
+          </section>
+        </main>
+        <script>
+          window.onload = function() { window.print(); }
+        </script>
+      </body>
+      </html>
+    `)
+    printWindow.document.close()
+  }
+
+  // Edit Order Functions
+  const openEditOrder = (order) => {
+    setEditingOrder(order)
+    setEditFormData({
+      customerName: order.customerName || '',
+      customerEmail: order.customerEmail || '',
+      customerPhone: order.customerPhone || '',
+      laptopBrand: order.laptopDetails?.brand || '',
+      laptopModel: order.laptopDetails?.model || '',
+      laptopSerial: order.laptopDetails?.serialNumber || '',
+      issueDescription: order.laptopDetails?.issueDescription || '',
+      serviceType: order.serviceType || 'repair',
+      amount: order.total || order.amount || '',
+      paymentMethod: order.paymentMethod || 'cash on delivery',
+      status: order.status || 'pending',
+      trackingNumber: order.trackingNumber || '',
+      dispatchToName: order.dispatchDetails?.to?.name || '',
+      dispatchToPhone: order.dispatchDetails?.to?.phone || '',
+      dispatchToAddress: order.dispatchDetails?.to?.address || '',
+      dispatchToCity: order.dispatchDetails?.to?.city || '',
+      dispatchToState: order.dispatchDetails?.to?.state || '',
+      dispatchToPincode: order.dispatchDetails?.to?.pincode || '',
+      courierPartner: order.dispatchDetails?.courierPartner || '',
+      dispatchNotes: order.dispatchDetails?.notes || '',
+    })
+    setEditErrors({})
+  }
+
+  const validateEditForm = () => {
+    const errors = {}
+    if (!editFormData.customerName.trim()) errors.customerName = 'Customer name is required'
+    if (!editFormData.customerEmail.trim()) errors.customerEmail = 'Customer email is required'
+    else if (!/\S+@\S+\.\S+/.test(editFormData.customerEmail)) errors.customerEmail = 'Invalid email format'
+    if (!editFormData.customerPhone.trim()) errors.customerPhone = 'Customer phone is required'
+    else if (!/^\d{10}$/.test(editFormData.customerPhone.replace(/\D/g, ''))) errors.customerPhone = 'Enter valid 10-digit phone'
+    if (!editFormData.laptopBrand.trim()) errors.laptopBrand = 'Laptop brand is required'
+    if (!editFormData.laptopModel.trim()) errors.laptopModel = 'Laptop model is required'
+    if (!editFormData.laptopSerial.trim()) errors.laptopSerial = 'Serial number is required'
+    if (!editFormData.amount || Number(editFormData.amount) <= 0) errors.amount = 'Valid amount is required'
+    if (!editFormData.dispatchToName.trim()) errors.dispatchToName = 'Recipient name is required'
+    if (!editFormData.dispatchToPhone.trim()) errors.dispatchToPhone = 'Recipient phone is required'
+    else if (!/^\d{10}$/.test(editFormData.dispatchToPhone.replace(/\D/g, ''))) errors.dispatchToPhone = 'Enter valid 10-digit phone'
+    if (!editFormData.dispatchToAddress.trim()) errors.dispatchToAddress = 'Address is required'
+    if (!editFormData.dispatchToCity.trim()) errors.dispatchToCity = 'City is required'
+    if (!editFormData.dispatchToState.trim()) errors.dispatchToState = 'State is required'
+    if (!editFormData.dispatchToPincode.trim()) errors.dispatchToPincode = 'Pincode is required'
+    else if (!/^\d{6}$/.test(editFormData.dispatchToPincode)) errors.dispatchToPincode = 'Enter valid 6-digit pincode'
+    setEditErrors(errors)
+    return Object.keys(errors).length === 0
+  }
+
+  const handleEditInput = (field, value) => {
+    setEditFormData(prev => ({ ...prev, [field]: value }))
+    if (editErrors[field]) {
+      setEditErrors(prev => ({ ...prev, [field]: '' }))
+    }
+  }
+
+  const saveEditOrder = async () => {
+    if (!validateEditForm()) return
+    setUpdatingOrder(true)
+    try {
+      const updateData = {
+        customerName: editFormData.customerName,
+        customerEmail: editFormData.customerEmail,
+        customerPhone: editFormData.customerPhone,
+        laptopDetails: {
+          brand: editFormData.laptopBrand,
+          model: editFormData.laptopModel,
+          serialNumber: editFormData.laptopSerial,
+          issueDescription: editFormData.issueDescription,
+        },
+        serviceType: editFormData.serviceType,
+        amount: Number(editFormData.amount),
+        paymentMethod: editFormData.paymentMethod,
+        status: editFormData.status,
+        trackingNumber: editFormData.trackingNumber,
+        dispatchDetails: {
+          to: {
+            name: editFormData.dispatchToName,
+            phone: editFormData.dispatchToPhone,
+            address: editFormData.dispatchToAddress,
+            city: editFormData.dispatchToCity,
+            state: editFormData.dispatchToState,
+            pincode: editFormData.dispatchToPincode,
+          },
+          courierPartner: editFormData.courierPartner,
+          notes: editFormData.dispatchNotes,
+        },
+      }
+
+      await orderAPI.update(editingOrder.id, updateData)
+      qc.invalidateQueries(['admin-orders'])
+      toast.success('Order updated successfully!')
+      setEditingOrder(null)
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update order')
+    } finally {
+      setUpdatingOrder(false)
+    }
+  }
+
   const pageNums = useMemo(() => {
     if (!pagination?.pages) return []
     const total = pagination.pages
@@ -209,6 +571,10 @@ export default function AdminOrders() {
             </h1>
             <p className="text-[#64748B] text-sm mt-1">{pagination?.total || 0} total orders across all time</p>
           </div>
+          <Button onClick={() => setShowManualOrder(true)} className="w-full sm:w-auto" size="md">
+            <FiPlus className="w-4 h-4 mr-2" />
+            Add Manual Order
+          </Button>
         </motion.div>
 
         {/* Stat Cards */}
@@ -391,13 +757,31 @@ export default function AdminOrders() {
                             </span>
                           </td>
                           <td className="text-right pr-4">
-                            <button
-                              onClick={() => openOrder(o)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/60 hover:bg-gradient-to-r hover:from-primary hover:to-secondary text-[#64748B] hover:text-white text-xs font-semibold border border-white/40 hover:border-transparent shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer"
-                            >
-                              <FiEye className="w-3.5 h-3.5" />
-                              View
-                            </button>
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                onClick={() => printOrder(o)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/60 hover:bg-gradient-to-r hover:from-emerald-500 hover:to-teal-500 text-[#64748B] hover:text-white text-xs font-semibold border border-white/40 hover:border-transparent shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer"
+                                title="Print Dispatch Slip"
+                              >
+                                <FiPrinter className="w-3.5 h-3.5" />
+                                Print
+                              </button>
+                              <button
+                                onClick={() => openEditOrder(o)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/60 hover:bg-gradient-to-r hover:from-violet-500 hover:to-purple-500 text-[#64748B] hover:text-white text-xs font-semibold border border-white/40 hover:border-transparent shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer"
+                                title="Edit Order"
+                              >
+                                <FiEdit className="w-3.5 h-3.5" />
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => openOrder(o)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/60 hover:bg-gradient-to-r hover:from-primary hover:to-secondary text-[#64748B] hover:text-white text-xs font-semibold border border-white/40 hover:border-transparent shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer"
+                              >
+                                <FiEye className="w-3.5 h-3.5" />
+                                View
+                              </button>
+                            </div>
                           </td>
                         </motion.tr>
                       )
@@ -449,7 +833,7 @@ export default function AdminOrders() {
         </motion.div>
       </div>
 
-      {/* Order Detail Modal */}
+{/* Order Detail Modal */}
       <AnimatePresence>
         {selected && (
           <motion.div
@@ -475,10 +859,19 @@ export default function AdminOrders() {
                     </p>
                   </div>
                 </div>
-                <button onClick={() => setSelected(null)}
-                  className="w-9 h-9 rounded-xl hover:bg-white/50 flex items-center justify-center text-[#64748B] hover:text-[#111827] transition-all cursor-pointer">
-                  <FiX className="w-5 h-5" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => printOrder(selected)}
+                    className="w-9 h-9 rounded-xl hover:bg-white/50 flex items-center justify-center text-[#64748B] hover:text-emerald-600 transition-all cursor-pointer"
+                    title="Print Dispatch Slip"
+                  >
+                    <FiPrinter className="w-5 h-5" />
+                  </button>
+                  <button onClick={() => setSelected(null)}
+                    className="w-9 h-9 rounded-xl hover:bg-white/50 flex items-center justify-center text-[#64748B] hover:text-[#111827] transition-all cursor-pointer">
+                    <FiX className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
 
               <div className="p-6 space-y-5">
@@ -567,6 +960,701 @@ export default function AdminOrders() {
                     <p className="text-xs text-[#94a3b8]">Order Total</p>
                     <p className="text-2xl font-black gradient-text">{formatPrice(selected.total)}</p>
                   </div>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Manual Order Modal */}
+      <AnimatePresence>
+        {showManualOrder && (
+          <motion.div
+            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={e => e.target === e.currentTarget && manualOrderStep === 1 && setShowManualOrder(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 24 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 24 }}
+              className="glass-modal w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between px-6 py-5 border-b border-white/20"
+                style={{ background: 'linear-gradient(135deg, rgba(40,117,183,0.06), rgba(43,183,178,0.06))' }}>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-lg">
+                    <FiPlus className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-black text-[#111827]">Add Manual Order</h2>
+                    <p className="text-xs text-[#64748B]">Step {manualOrderStep} of {manualOrderStep === 3 ? 2 : 2}</p>
+                  </div>
+                </div>
+                <button onClick={() => manualOrderStep === 1 ? setShowManualOrder(false) : prevStep()}
+                  className="w-9 h-9 rounded-xl hover:bg-white/50 flex items-center justify-center text-[#64748B] hover:text-[#111827] transition-all cursor-pointer">
+                  <FiX className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-5">
+
+                {/* Progress Steps */}
+                <div className="flex items-center justify-center gap-2 mb-4">
+                  <div className={`flex items-center gap-2 ${manualOrderStep >= 1 ? 'text-emerald-600' : 'text-slate-400'}`}>
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${manualOrderStep >= 1 ? 'bg-emerald-100' : 'bg-slate-100'}`}>
+                      {manualOrderStep >= 1 ? <FiCheck className="w-4 h-4" /> : <span>1</span>}
+                    </div>
+                    <span className="text-xs font-semibold hidden sm:block">Order & Laptop</span>
+                  </div>
+                  <div className={`w-16 h-0.5 rounded-full ${manualOrderStep >= 2 ? 'bg-emerald-200' : 'bg-slate-200'}`} />
+                  <div className={`flex items-center gap-2 ${manualOrderStep >= 2 ? 'text-emerald-600' : 'text-slate-400'}`}>
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${manualOrderStep >= 2 ? 'bg-emerald-100' : 'bg-slate-100'}`}>
+                      {manualOrderStep >= 2 ? <FiCheck className="w-4 h-4" /> : <span>2</span>}
+                    </div>
+                    <span className="text-xs font-semibold hidden sm:block">Dispatch Details</span>
+                  </div>
+                  {manualOrderStep === 3 && (
+                    <>
+                      <div className="w-16 h-0.5 rounded-full bg-emerald-200" />
+                      <div className="flex items-center gap-2 text-emerald-600">
+                        <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-sm font-bold">
+                          <FiCheck className="w-4 h-4" />
+                        </div>
+                        <span className="text-xs font-semibold hidden sm:block">Complete</span>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Step 1: Order & Laptop Details */}
+                {manualOrderStep === 1 && (
+                  <div className="space-y-4">
+                    <h3 className="font-bold text-[#111827] flex items-center gap-2">
+                      <FiCpu className="w-5 h-5 text-primary" /> Customer & Laptop Details
+                    </h3>
+
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">Customer Name *</label>
+                        <input
+                          value={manualOrderData.customerName}
+                          onChange={e => handleManualOrderInput('customerName', e.target.value)}
+                          className={`premium-input text-sm ${manualOrderErrors.customerName ? 'border-red-300 focus:border-red-500' : ''}`}
+                          placeholder="John Doe"
+                        />
+                        {manualOrderErrors.customerName && <p className="text-xs text-red-500 mt-1">{manualOrderErrors.customerName}</p>}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">Customer Email *</label>
+                        <input
+                          value={manualOrderData.customerEmail}
+                          onChange={e => handleManualOrderInput('customerEmail', e.target.value)}
+                          type="email"
+                          className={`premium-input text-sm ${manualOrderErrors.customerEmail ? 'border-red-300 focus:border-red-500' : ''}`}
+                          placeholder="john@example.com"
+                        />
+                        {manualOrderErrors.customerEmail && <p className="text-xs text-red-500 mt-1">{manualOrderErrors.customerEmail}</p>}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">Customer Phone *</label>
+                        <input
+                          value={manualOrderData.customerPhone}
+                          onChange={e => handleManualOrderInput('customerPhone', e.target.value)}
+                          className={`premium-input text-sm ${manualOrderErrors.customerPhone ? 'border-red-300 focus:border-red-500' : ''}`}
+                          placeholder="9876543210"
+                          maxLength={10}
+                        />
+                        {manualOrderErrors.customerPhone && <p className="text-xs text-red-500 mt-1">{manualOrderErrors.customerPhone}</p>}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">Service Type</label>
+                        <select
+                          value={manualOrderData.serviceType}
+                          onChange={e => handleManualOrderInput('serviceType', e.target.value)}
+                          className="premium-input text-sm cursor-pointer"
+                        >
+                          <option value="repair">Repair</option>
+                          <option value="service">Service</option>
+                          <option value="parts">Parts Replacement</option>
+                          <option value="diagnostic">Diagnostic</option>
+                          <option value="new-laptop">New Laptop</option>
+                          <option value="refurb-laptop">Refurb Laptop</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 gap-4 pt-2 border-t border-white/20">
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">Laptop Brand *</label>
+                        <input
+                          value={manualOrderData.laptopBrand}
+                          onChange={e => handleManualOrderInput('laptopBrand', e.target.value)}
+                          className={`premium-input text-sm ${manualOrderErrors.laptopBrand ? 'border-red-300 focus:border-red-500' : ''}`}
+                          placeholder="Dell, HP, Lenovo, MacBook..."
+                        />
+                        {manualOrderErrors.laptopBrand && <p className="text-xs text-red-500 mt-1">{manualOrderErrors.laptopBrand}</p>}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">Laptop Model *</label>
+                        <input
+                          value={manualOrderData.laptopModel}
+                          onChange={e => handleManualOrderInput('laptopModel', e.target.value)}
+                          className={`premium-input text-sm ${manualOrderErrors.laptopModel ? 'border-red-300 focus:border-red-500' : ''}`}
+                          placeholder="Inspiron 15, Pavilion x360, ThinkPad X1..."
+                        />
+                        {manualOrderErrors.laptopModel && <p className="text-xs text-red-500 mt-1">{manualOrderErrors.laptopModel}</p>}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">Serial Number *</label>
+                        <input
+                          value={manualOrderData.laptopSerial}
+                          onChange={e => handleManualOrderInput('laptopSerial', e.target.value)}
+                          className={`premium-input text-sm ${manualOrderErrors.laptopSerial ? 'border-red-300 focus:border-red-500' : ''}`}
+                          placeholder="SN123456789"
+                        />
+                        {manualOrderErrors.laptopSerial && <p className="text-xs text-red-500 mt-1">{manualOrderErrors.laptopSerial}</p>}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">Amount (₹) *</label>
+                        <input
+                          value={manualOrderData.amount}
+                          onChange={e => handleManualOrderInput('amount', e.target.value)}
+                          type="number"
+                          min="1"
+                          className={`premium-input text-sm ${manualOrderErrors.amount ? 'border-red-300 focus:border-red-500' : ''}`}
+                          placeholder="2500"
+                        />
+                        {manualOrderErrors.amount && <p className="text-xs text-red-500 mt-1">{manualOrderErrors.amount}</p>}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Issue Description</label>
+                      <textarea
+                        value={manualOrderData.issueDescription}
+                        onChange={e => handleManualOrderInput('issueDescription', e.target.value)}
+                        rows={3}
+                        className="premium-input text-sm"
+                        placeholder="Describe the issue with the laptop..."
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Payment Method</label>
+                      <select
+                        value={manualOrderData.paymentMethod}
+                        onChange={e => handleManualOrderInput('paymentMethod', e.target.value)}
+                        className="premium-input text-sm cursor-pointer"
+                      >
+                        <option value="cash on delivery">Cash on Delivery</option>
+                        <option value="card">Card</option>
+                        <option value="online">Online Payment</option>
+                        <option value="upi">UPI</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                {/* Step 2: Dispatch Details */}
+                {manualOrderStep === 2 && (
+                  <div className="space-y-4">
+                    <h3 className="font-bold text-[#111827] flex items-center gap-2">
+                      <FiTruck className="w-5 h-5 text-primary" /> Dispatch Details
+                    </h3>
+
+                    <div className="p-4 rounded-xl bg-amber-50 border border-amber-200">
+                      <p className="text-xs font-semibold text-amber-800 flex items-center gap-1.5">
+                        <FiAlertCircle className="w-3.5 h-3.5" /> FROM (Sender - Ozone Lapcare)
+                      </p>
+                      <p className="text-sm text-amber-700 mt-1">These details will be printed on the dispatch slip. Update if needed.</p>
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">From Name</label>
+                        <input
+                          value={manualOrderData.dispatchFromName}
+                          onChange={e => handleManualOrderInput('dispatchFromName', e.target.value)}
+                          className="premium-input text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">From Phone</label>
+                        <input
+                          value={manualOrderData.dispatchFromPhone}
+                          onChange={e => handleManualOrderInput('dispatchFromPhone', e.target.value)}
+                          className="premium-input text-sm"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">From Address</label>
+                        <input
+                          value={manualOrderData.dispatchFromAddress}
+                          onChange={e => handleManualOrderInput('dispatchFromAddress', e.target.value)}
+                          className="premium-input text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">From City</label>
+                        <input
+                          value={manualOrderData.dispatchFromCity}
+                          onChange={e => handleManualOrderInput('dispatchFromCity', e.target.value)}
+                          className="premium-input text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">From State</label>
+                        <input
+                          value={manualOrderData.dispatchFromState}
+                          onChange={e => handleManualOrderInput('dispatchFromState', e.target.value)}
+                          className="premium-input text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">From Pincode</label>
+                        <input
+                          value={manualOrderData.dispatchFromPincode}
+                          onChange={e => handleManualOrderInput('dispatchFromPincode', e.target.value)}
+                          className="premium-input text-sm"
+                          maxLength={6}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 mt-4">
+                      <p className="text-xs font-semibold text-blue-800 flex items-center gap-1.5">
+                        <FiMapPin className="w-3.5 h-3.5" /> TO (Recipient - Customer)
+                      </p>
+                      <p className="text-sm text-blue-700 mt-1">Enter the customer's delivery address for dispatch.</p>
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">To Name *</label>
+                        <input
+                          value={manualOrderData.dispatchToName}
+                          onChange={e => handleManualOrderInput('dispatchToName', e.target.value)}
+                          className={`premium-input text-sm ${manualOrderErrors.dispatchToName ? 'border-red-300 focus:border-red-500' : ''}`}
+                        />
+                        {manualOrderErrors.dispatchToName && <p className="text-xs text-red-500 mt-1">{manualOrderErrors.dispatchToName}</p>}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">To Phone *</label>
+                        <input
+                          value={manualOrderData.dispatchToPhone}
+                          onChange={e => handleManualOrderInput('dispatchToPhone', e.target.value)}
+                          className={`premium-input text-sm ${manualOrderErrors.dispatchToPhone ? 'border-red-300 focus:border-red-500' : ''}`}
+                          maxLength={10}
+                        />
+                        {manualOrderErrors.dispatchToPhone && <p className="text-xs text-red-500 mt-1">{manualOrderErrors.dispatchToPhone}</p>}
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">To Address *</label>
+                        <textarea
+                          value={manualOrderData.dispatchToAddress}
+                          onChange={e => handleManualOrderInput('dispatchToAddress', e.target.value)}
+                          rows={2}
+                          className={`premium-input text-sm ${manualOrderErrors.dispatchToAddress ? 'border-red-300 focus:border-red-500' : ''}`}
+                        />
+                        {manualOrderErrors.dispatchToAddress && <p className="text-xs text-red-500 mt-1">{manualOrderErrors.dispatchToAddress}</p>}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">To City *</label>
+                        <input
+                          value={manualOrderData.dispatchToCity}
+                          onChange={e => handleManualOrderInput('dispatchToCity', e.target.value)}
+                          className={`premium-input text-sm ${manualOrderErrors.dispatchToCity ? 'border-red-300 focus:border-red-500' : ''}`}
+                        />
+                        {manualOrderErrors.dispatchToCity && <p className="text-xs text-red-500 mt-1">{manualOrderErrors.dispatchToCity}</p>}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">To State *</label>
+                        <input
+                          value={manualOrderData.dispatchToState}
+                          onChange={e => handleManualOrderInput('dispatchToState', e.target.value)}
+                          className={`premium-input text-sm ${manualOrderErrors.dispatchToState ? 'border-red-300 focus:border-red-500' : ''}`}
+                        />
+                        {manualOrderErrors.dispatchToState && <p className="text-xs text-red-500 mt-1">{manualOrderErrors.dispatchToState}</p>}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">To Pincode *</label>
+                        <input
+                          value={manualOrderData.dispatchToPincode}
+                          onChange={e => handleManualOrderInput('dispatchToPincode', e.target.value)}
+                          className={`premium-input text-sm ${manualOrderErrors.dispatchToPincode ? 'border-red-300 focus:border-red-500' : ''}`}
+                          maxLength={6}
+                        />
+                        {manualOrderErrors.dispatchToPincode && <p className="text-xs text-red-500 mt-1">{manualOrderErrors.dispatchToPincode}</p>}
+                      </div>
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 gap-4 pt-2 border-t border-white/20">
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">Courier Partner</label>
+                        <input
+                          value={manualOrderData.courierPartner}
+                          onChange={e => handleManualOrderInput('courierPartner', e.target.value)}
+                          className="premium-input text-sm"
+                          placeholder="Delhivery, BlueDart, Ekart, etc."
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#64748B] mb-1">Tracking Number</label>
+                        <input
+                          value={manualOrderData.trackingNumber}
+                          onChange={e => handleManualOrderInput('trackingNumber', e.target.value)}
+                          className="premium-input text-sm"
+                          placeholder="Optional - can add later"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Dispatch Notes</label>
+                      <textarea
+                        value={manualOrderData.dispatchNotes}
+                        onChange={e => handleManualOrderInput('dispatchNotes', e.target.value)}
+                        rows={2}
+                        className="premium-input text-sm"
+                        placeholder="Any special instructions for delivery..."
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Step 3: Success & Print */}
+                {manualOrderStep === 3 && createdOrder && (
+                  <div className="space-y-4 text-center">
+                    <div className="w-20 h-20 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-4">
+                      <FiCheckCircle className="w-10 h-10 text-emerald-600" />
+                    </div>
+                    <h3 className="text-xl font-black text-emerald-700">Order Created Successfully!</h3>
+                    <p className="text-[#64748B]">Order <span className="font-bold text-primary">#{createdOrder.orderNumber}</span> has been created.</p>
+
+                    <div className="p-4 rounded-xl bg-white/50 border border-white/30 text-left">
+                      <div className="grid sm:grid-cols-2 gap-3 text-sm">
+                        <div><span className="text-[#64748B]">Customer:</span> <span className="font-semibold ml-2">{createdOrder.customerName}</span></div>
+                        <div><span className="text-[#64748B]">Laptop:</span> <span className="font-semibold ml-2">{createdOrder.laptopDetails?.brand} {createdOrder.laptopDetails?.model}</span></div>
+                        <div><span className="text-[#64748B]">Serial:</span> <span className="font-semibold ml-2">{createdOrder.laptopDetails?.serialNumber}</span></div>
+                        <div><span className="text-[#64748B]">Amount:</span> <span className="font-semibold ml-2">{formatPrice(createdOrder.total)}</span></div>
+                        <div className="sm:col-span-2"><span className="text-[#64748B]">Dispatch To:</span> <span className="font-semibold ml-2">{createdOrder.dispatchDetails?.to?.name}, {createdOrder.dispatchDetails?.to?.city}</span></div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-center gap-3 pt-2">
+                      <Button onClick={() => printOrder(createdOrder)} size="lg">
+                        <FiPrinter className="w-4 h-4 mr-2" />
+                        Print Dispatch Slip
+                      </Button>
+                      <Button onClick={() => { resetManualOrder(); setShowManualOrder(false); }} variant="outline" size="lg">
+                        <FiX className="w-4 h-4 mr-2" />
+                        Close
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Navigation Buttons */}
+                {manualOrderStep < 3 && (
+                  <div className="flex items-center justify-between pt-4 border-t border-white/20">
+                    <button
+                      onClick={prevStep}
+                      disabled={manualOrderStep === 1}
+                      className="premium-button-ghost px-4 py-2 flex items-center gap-2"
+                    >
+                      <FiArrowLeft className="w-4 h-4" />
+                      Back
+                    </button>
+                    <Button
+                      onClick={nextStep}
+                      loading={creatingOrder}
+                      className="flex items-center gap-2"
+                    >
+                      {manualOrderStep === 1 ? (
+                        <>
+                          Next
+                          <FiArrowRight className="w-4 h-4" />
+                        </>
+                      ) : (
+                        <>
+                          Create Order
+                          <FiCheck className="w-4 h-4" />
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Edit Order Modal */}
+      <AnimatePresence>
+        {editingOrder && (
+          <motion.div
+            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={e => e.target === e.currentTarget && setEditingOrder(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 24 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 24 }}
+              className="glass-modal w-full max-w-3xl max-h-[90vh] overflow-y-auto"
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between px-6 py-5 border-b border-white/20"
+                style={{ background: 'linear-gradient(135deg, rgba(139,92,246,0.06), rgba(168,85,247,0.06))' }}>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 to-purple-500 flex items-center justify-center shadow-lg">
+                    <FiEdit className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-black text-[#111827]">Edit Order #{editingOrder.orderNumber}</h2>
+                    <p className="text-xs text-[#64748B]">Modify order details and dispatch information</p>
+                  </div>
+                </div>
+                <button onClick={() => setEditingOrder(null)}
+                  className="w-9 h-9 rounded-xl hover:bg-white/50 flex items-center justify-center text-[#64748B] hover:text-[#111827] transition-all cursor-pointer">
+                  <FiX className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-5">
+
+                {/* Customer & Laptop Details */}
+                <div className="space-y-4">
+                  <h3 className="font-bold text-[#111827] flex items-center gap-2">
+                    <FiUser className="w-5 h-5 text-primary" /> Customer & Laptop Details
+                  </h3>
+
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Customer Name *</label>
+                      <input
+                        value={editFormData.customerName}
+                        onChange={e => handleEditInput('customerName', e.target.value)}
+                        className={`premium-input text-sm ${editErrors.customerName ? 'border-red-300 focus:border-red-500' : ''}`}
+                      />
+                      {editErrors.customerName && <p className="text-xs text-red-500 mt-1">{editErrors.customerName}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Customer Email *</label>
+                      <input
+                        value={editFormData.customerEmail}
+                        onChange={e => handleEditInput('customerEmail', e.target.value)}
+                        type="email"
+                        className={`premium-input text-sm ${editErrors.customerEmail ? 'border-red-300 focus:border-red-500' : ''}`}
+                      />
+                      {editErrors.customerEmail && <p className="text-xs text-red-500 mt-1">{editErrors.customerEmail}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Customer Phone *</label>
+                      <input
+                        value={editFormData.customerPhone}
+                        onChange={e => handleEditInput('customerPhone', e.target.value)}
+                        className={`premium-input text-sm ${editErrors.customerPhone ? 'border-red-300 focus:border-red-500' : ''}`}
+                        maxLength={10}
+                      />
+                      {editErrors.customerPhone && <p className="text-xs text-red-500 mt-1">{editErrors.customerPhone}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Service Type</label>
+                      <select
+                        value={editFormData.serviceType}
+                        onChange={e => handleEditInput('serviceType', e.target.value)}
+                        className="premium-input text-sm cursor-pointer"
+                      >
+                        <option value="repair">Repair</option>
+                        <option value="service">Service</option>
+                        <option value="parts">Parts Replacement</option>
+                        <option value="diagnostic">Diagnostic</option>
+                        <option value="new-laptop">New Laptop</option>
+                        <option value="refurb-laptop">Refurb Laptop</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4 pt-2 border-t border-white/20">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Laptop Brand *</label>
+                      <input
+                        value={editFormData.laptopBrand}
+                        onChange={e => handleEditInput('laptopBrand', e.target.value)}
+                        className={`premium-input text-sm ${editErrors.laptopBrand ? 'border-red-300 focus:border-red-500' : ''}`}
+                      />
+                      {editErrors.laptopBrand && <p className="text-xs text-red-500 mt-1">{editErrors.laptopBrand}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Laptop Model *</label>
+                      <input
+                        value={editFormData.laptopModel}
+                        onChange={e => handleEditInput('laptopModel', e.target.value)}
+                        className={`premium-input text-sm ${editErrors.laptopModel ? 'border-red-300 focus:border-red-500' : ''}`}
+                      />
+                      {editErrors.laptopModel && <p className="text-xs text-red-500 mt-1">{editErrors.laptopModel}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Serial Number *</label>
+                      <input
+                        value={editFormData.laptopSerial}
+                        onChange={e => handleEditInput('laptopSerial', e.target.value)}
+                        className={`premium-input text-sm ${editErrors.laptopSerial ? 'border-red-300 focus:border-red-500' : ''}`}
+                      />
+                      {editErrors.laptopSerial && <p className="text-xs text-red-500 mt-1">{editErrors.laptopSerial}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Amount (₹) *</label>
+                      <input
+                        value={editFormData.amount}
+                        onChange={e => handleEditInput('amount', e.target.value)}
+                        type="number"
+                        min="1"
+                        className={`premium-input text-sm ${editErrors.amount ? 'border-red-300 focus:border-red-500' : ''}`}
+                      />
+                      {editErrors.amount && <p className="text-xs text-red-500 mt-1">{editErrors.amount}</p>}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#64748B] mb-1">Issue Description</label>
+                    <textarea
+                      value={editFormData.issueDescription}
+                      onChange={e => handleEditInput('issueDescription', e.target.value)}
+                      rows={3}
+                      className="premium-input text-sm"
+                    />
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Payment Method</label>
+                      <select
+                        value={editFormData.paymentMethod}
+                        onChange={e => handleEditInput('paymentMethod', e.target.value)}
+                        className="premium-input text-sm cursor-pointer"
+                      >
+                        <option value="cash on delivery">Cash on Delivery</option>
+                        <option value="card">Card</option>
+                        <option value="online">Online Payment</option>
+                        <option value="upi">UPI</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Order Status</label>
+                      <select
+                        value={editFormData.status}
+                        onChange={e => handleEditInput('status', e.target.value)}
+                        className="premium-input text-sm cursor-pointer"
+                      >
+                        {statuses.map(s => <option key={s} value={s} className="capitalize">{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Tracking Number</label>
+                      <input
+                        value={editFormData.trackingNumber}
+                        onChange={e => handleEditInput('trackingNumber', e.target.value)}
+                        className="premium-input text-sm"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Dispatch Details */}
+                <div className="space-y-4 pt-4 border-t border-white/20">
+                  <h3 className="font-bold text-[#111827] flex items-center gap-2">
+                    <FiTruck className="w-5 h-5 text-primary" /> Dispatch Details (TO)
+                  </h3>
+
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">To Name *</label>
+                      <input
+                        value={editFormData.dispatchToName}
+                        onChange={e => handleEditInput('dispatchToName', e.target.value)}
+                        className={`premium-input text-sm ${editErrors.dispatchToName ? 'border-red-300 focus:border-red-500' : ''}`}
+                      />
+                      {editErrors.dispatchToName && <p className="text-xs text-red-500 mt-1">{editErrors.dispatchToName}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">To Phone *</label>
+                      <input
+                        value={editFormData.dispatchToPhone}
+                        onChange={e => handleEditInput('dispatchToPhone', e.target.value)}
+                        className={`premium-input text-sm ${editErrors.dispatchToPhone ? 'border-red-300 focus:border-red-500' : ''}`}
+                        maxLength={10}
+                      />
+                      {editErrors.dispatchToPhone && <p className="text-xs text-red-500 mt-1">{editErrors.dispatchToPhone}</p>}
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">To Address *</label>
+                      <textarea
+                        value={editFormData.dispatchToAddress}
+                        onChange={e => handleEditInput('dispatchToAddress', e.target.value)}
+                        rows={2}
+                        className={`premium-input text-sm ${editErrors.dispatchToAddress ? 'border-red-300 focus:border-red-500' : ''}`}
+                      />
+                      {editErrors.dispatchToAddress && <p className="text-xs text-red-500 mt-1">{editErrors.dispatchToAddress}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">To City *</label>
+                      <input
+                        value={editFormData.dispatchToCity}
+                        onChange={e => handleEditInput('dispatchToCity', e.target.value)}
+                        className={`premium-input text-sm ${editErrors.dispatchToCity ? 'border-red-300 focus:border-red-500' : ''}`}
+                      />
+                      {editErrors.dispatchToCity && <p className="text-xs text-red-500 mt-1">{editErrors.dispatchToCity}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">To State *</label>
+                      <input
+                        value={editFormData.dispatchToState}
+                        onChange={e => handleEditInput('dispatchToState', e.target.value)}
+                        className={`premium-input text-sm ${editErrors.dispatchToState ? 'border-red-300 focus:border-red-500' : ''}`}
+                      />
+                      {editErrors.dispatchToState && <p className="text-xs text-red-500 mt-1">{editErrors.dispatchToState}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">To Pincode *</label>
+                      <input
+                        value={editFormData.dispatchToPincode}
+                        onChange={e => handleEditInput('dispatchToPincode', e.target.value)}
+                        className={`premium-input text-sm ${editErrors.dispatchToPincode ? 'border-red-300 focus:border-red-500' : ''}`}
+                        maxLength={6}
+                      />
+                      {editErrors.dispatchToPincode && <p className="text-xs text-red-500 mt-1">{editErrors.dispatchToPincode}</p>}
+                    </div>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4 pt-2 border-t border-white/20">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Courier Partner</label>
+                      <input
+                        value={editFormData.courierPartner}
+                        onChange={e => handleEditInput('courierPartner', e.target.value)}
+                        className="premium-input text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#64748B] mb-1">Dispatch Notes</label>
+                      <input
+                        value={editFormData.dispatchNotes}
+                        onChange={e => handleEditInput('dispatchNotes', e.target.value)}
+                        className="premium-input text-sm"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/20">
+                  <button onClick={() => setEditingOrder(null)} className="premium-button-ghost px-4 py-2">Cancel</button>
+                  <Button onClick={saveEditOrder} loading={updatingOrder}>
+                    <FiCheck className="w-4 h-4 mr-2" />
+                    Save Changes
+                  </Button>
                 </div>
               </div>
             </motion.div>
