@@ -116,13 +116,17 @@ export default function AdminLayout() {
               <span className="text-[#111827] font-semibold"> {user?.name?.split(' ')[0]}</span>
             </div>
             <span className="hidden lg:block w-1 h-1 rounded-full bg-[#2875B7] opacity-80" />
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/40 border border-white/40">
+            <NavLink
+              to="/notifications"
+              aria-label="Open notifications"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/40 border border-white/40 hover:bg-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            >
               <div className="relative">
                 <FiBell className="w-4 h-4 text-[#2875B7]" />
                 <span className="absolute -top-1 -right-2 w-4 h-4 bg-[#2BB7B2] rounded-full text-[10px] text-white font-bold flex items-center justify-center">1</span>
               </div>
               <span className="hidden xl:inline text-xs font-medium text-[#111827]">Notifications</span>
-            </div>
+            </NavLink>
 
           </div>
 

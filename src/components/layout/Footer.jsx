@@ -79,7 +79,7 @@ export default function Footer() {
                 </li>
                 <li className="flex items-center gap-2 text-slate-400 text-[11px] md:text-sm">
                   <FiMail className="w-3.5 h-3.5 text-secondary shrink-0" />
-                  support@ozoneLapcare.com
+                  support@ozonelapcare.com
                 </li>
               </ul>
             </div>

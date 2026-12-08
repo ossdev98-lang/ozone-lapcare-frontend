@@ -376,7 +376,7 @@ export default function AdminProducts() {
         {/* Table */}
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
           className="glass-card overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="h-[300px] overflow-auto">
             <table className="premium-table">
               <thead>
                 <tr>
