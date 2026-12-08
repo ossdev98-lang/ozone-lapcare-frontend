@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Helmet } from 'react-helmet-async'
-import { FiShoppingCart, FiHeart, FiStar, FiTruck, FiShield, FiRefreshCw, FiMinus, FiPlus, FiChevronRight } from 'react-icons/fi'
+import { FiShoppingCart, FiHeart, FiStar, FiTruck, FiShield, FiHeadphones, FiShare2, FiMinus, FiPlus, FiChevronRight } from 'react-icons/fi'
 import { useDispatch, useSelector } from 'react-redux'
 import { productAPI, reviewAPI, wishlistAPI, settingsAPI } from '../api/services'
 import { addToCart } from '../store/cartSlice'
@@ -86,6 +86,27 @@ export default function ProductDetailPage() {
       setWishlisted(w => !w)
       toast.success(wishlisted ? 'Removed from wishlist' : 'Added to wishlist!')
     } catch { toast.error('Failed') }
+  }
+
+  const handleShare = async () => {
+    const shareData = {
+      title: product.name,
+      text: product.shortDescription || `Check out ${product.name}`,
+      url: window.location.href,
+    }
+
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData)
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareData.url)
+        toast.success('Product link copied!')
+      } else {
+        toast.error('Sharing is not supported in this browser')
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') toast.error('Unable to share this product')
+    }
   }
 
   return (
@@ -192,7 +213,18 @@ export default function ProductDetailPage() {
                   {product.stock === 0 && <span className="badge-danger">Out of Stock</span>}
                   {isUnavailable && <span className="badge-danger">Currently Unavailable</span>}
                 </div>
-                <h1 className="text-2xl md:text-3xl font-black text-[#111827] leading-tight">{product.name}</h1>
+                <div className="flex items-start gap-3">
+                  <h1 className="flex-1 text-2xl md:text-3xl font-black text-[#111827] leading-tight">{product.name}</h1>
+                  <button
+                    type="button"
+                    onClick={handleShare}
+                    aria-label={`Share ${product.name}`}
+                    title="Share product"
+                    className="shrink-0 w-10 h-10 rounded-xl border border-white/40 bg-white/60 text-[#64748B] flex items-center justify-center hover:text-primary hover:bg-white transition-colors cursor-pointer"
+                  >
+                    <FiShare2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               {product.avgRating > 0 && (
@@ -243,7 +275,7 @@ export default function ProductDetailPage() {
 
                {/* Trust Badges */}
                <div className="grid grid-cols-3 gap-2 md:gap-3">
-                  {[[FiTruck, 'Free Delivery', `On orders ₹${freeShippingThreshold}+`], [FiShield, 'Genuine Product', 'Brand warranty'], [FiRefreshCw, 'Easy Returns', '7-day returns']].map(([Icon, title, sub]) => (
+                  {[[FiTruck, 'Free Delivery', `On orders ₹${freeShippingThreshold}+`], [FiShield, 'Genuine Product', 'Brand warranty'], [FiHeadphones, '24/7 Support', 'Here to help anytime']].map(([Icon, title, sub]) => (
                     <div key={title} className="glass-card p-2 md:p-3 text-center">
                       <Icon className="w-4 h-4 md:w-5 md:h-5 text-primary mx-auto mb-1" />
                       <p className="text-[10px] md:text-xs font-semibold text-[#111827] leading-tight">{title}</p>
