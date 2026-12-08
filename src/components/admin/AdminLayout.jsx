@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useDispatch, useSelector } from 'react-redux'
+import { useQuery } from '@tanstack/react-query'
 import { FiGrid, FiPackage, FiShoppingBag, FiUsers, FiStar, FiTool, FiMenu, FiLogOut, FiList, FiAward, FiBell, FiSearch, FiChevronRight, FiSettings, FiImage, FiKey } from 'react-icons/fi'
 import { logoutUser } from '../../store/authSlice'
+import { notificationAPI } from '../../api/services'
+import { formatDate } from '../../utils/helpers'
 import toast from 'react-hot-toast'
 import logo from '../../assets/logo.png'
 
@@ -26,6 +29,33 @@ export default function AdminLayout() {
   const navigate = useNavigate()
   const { user } = useSelector(s => s.auth)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const notificationRef = useRef(null)
+  const { data: notifications = [], isLoading: notificationsLoading, isError: notificationsError } = useQuery({
+    queryKey: ['notifications'],
+    queryFn: () => notificationAPI.getAll().then(r => r.data.data),
+  })
+  const unreadCount = notifications.filter(notification => !notification.isRead).length
+
+  useEffect(() => {
+    if (!notificationsOpen) return
+
+    const closeOnOutsideClick = event => {
+      if (notificationRef.current && !notificationRef.current.contains(event.target)) {
+        setNotificationsOpen(false)
+      }
+    }
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') setNotificationsOpen(false)
+    }
+
+    document.addEventListener('mousedown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [notificationsOpen])
 
   const handleLogout = async () => {
     await dispatch(logoutUser())
@@ -116,17 +146,70 @@ export default function AdminLayout() {
               <span className="text-[#111827] font-semibold"> {user?.name?.split(' ')[0]}</span>
             </div>
             <span className="hidden lg:block w-1 h-1 rounded-full bg-[#2875B7] opacity-80" />
-            <NavLink
-              to="/notifications"
-              aria-label="Open notifications"
-              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/40 border border-white/40 hover:bg-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-            >
-              <div className="relative">
-                <FiBell className="w-4 h-4 text-[#2875B7]" />
-                <span className="absolute -top-1 -right-2 w-4 h-4 bg-[#2BB7B2] rounded-full text-[10px] text-white font-bold flex items-center justify-center">1</span>
-              </div>
-              <span className="hidden xl:inline text-xs font-medium text-[#111827]">Notifications</span>
-            </NavLink>
+            <div className="relative" ref={notificationRef}>
+              <button
+                type="button"
+                aria-label="Open notifications"
+                aria-expanded={notificationsOpen}
+                aria-controls="admin-notifications-popover"
+                onClick={() => setNotificationsOpen(open => !open)}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/40 border border-white/40 hover:bg-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                <span className="relative">
+                  <FiBell className="w-4 h-4 text-[#2875B7]" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-2 min-w-4 h-4 px-1 bg-[#2BB7B2] rounded-full text-[10px] text-white font-bold flex items-center justify-center">
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
+                </span>
+                <span className="hidden xl:inline text-xs font-medium text-[#111827]">Notifications</span>
+              </button>
+
+              {notificationsOpen && (
+                <div
+                  id="admin-notifications-popover"
+                  className="absolute right-0 top-full mt-2 w-80 sm:w-96 max-h-[70vh] flex flex-col glass-modal shadow-xl z-50 overflow-hidden"
+                >
+                  <div className="px-4 py-3 border-b border-white/30 flex items-center justify-between">
+                    <h2 className="text-sm font-semibold text-[#111827]">Notifications</h2>
+                    {unreadCount > 0 && (
+                      <span className="text-xs text-[#64748B]">{unreadCount} unread</span>
+                    )}
+                  </div>
+
+                  <div className="overflow-y-auto">
+                    {notificationsLoading ? (
+                      <div className="p-4 space-y-3">
+                        {[...Array(3)].map((_, index) => (
+                          <div key={index} className="skeleton h-14 rounded-xl" />
+                        ))}
+                      </div>
+                    ) : notificationsError ? (
+                      <p className="p-6 text-center text-sm text-red-500">Unable to load notifications.</p>
+                    ) : notifications.length === 0 ? (
+                      <p className="p-6 text-center text-sm text-[#64748B]">No notifications yet.</p>
+                    ) : (
+                      notifications.map(notification => (
+                        <div
+                          key={notification.id}
+                          className={`px-4 py-3 border-b border-white/20 last:border-0 ${notification.isRead ? '' : 'bg-primary/5'}`}
+                        >
+                          <div className="flex items-start gap-3">
+                            {!notification.isRead && <span className="w-2 h-2 mt-1.5 rounded-full bg-primary shrink-0" />}
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-semibold text-[#111827]">{notification.title}</p>
+                              <p className="mt-0.5 text-xs text-[#64748B]">{notification.message}</p>
+                              <p className="mt-1.5 text-[11px] text-[#94a3b8]">{formatDate(notification.createdAt)}</p>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
 
           </div>
 
