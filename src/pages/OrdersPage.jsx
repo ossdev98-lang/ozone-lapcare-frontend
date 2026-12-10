@@ -166,7 +166,7 @@ export function OrderDetailPage() {
     doc.setFontSize(9)
     doc.setFillColor(35, 85, 140)
     doc.text('306 B-Block, Silver Mall, RNT Marg, Indore MP - 452001', left, 58)
-    doc.text('Phone: +91 8962872285 | support@ozonelapcare.com', left, 72)
+    doc.text('Phone: +91 8962872285 | ozonelapcare@ozonesoftsolutions.com', left, 72)
 
     doc.setTextColor(255, 255, 255)
     doc.setFont('helvetica', 'bold')
@@ -402,7 +402,7 @@ export function OrderDetailPage() {
     doc.text('Thank you for shopping with Ozone Lapcare!', mid, 784, { align: 'center' })
     doc.setFontSize(8)
     doc.text('www.ozonelapcare.com', mid, 800, { align: 'center' })
-    doc.text('For queries, contact: support@ozonelapcare.com | +91 8962872285', mid, 814, { align: 'center' })
+    doc.text('For queries, contact: ozonelapcare@ozonesoftsolutions.com | +91 8962872285', mid, 814, { align: 'center' })
 
     doc.save(`Invoice_${order.orderNumber}.pdf`)
   }

@@ -22,7 +22,7 @@ export default function ContactPage() {
 
   const contactInfo = [
     { icon: FiPhone, title: 'Call Us', info: '+91 8962872285', sub: 'Mon–Sat: 10AM–7PM', href: 'tel:+918962872285' },
-    { icon: FiMail, title: 'Email Us', info: 'support@ozoneLapcare.com', sub: 'We reply within 24 hours', href: 'mailto:support@ozoneLapcare.com' },
+    { icon: FiMail, title: 'Email Us', info: 'ozonelapcare@ozonesoftsolutions.com', sub: 'We reply within 24 hours', href: 'mailto:ozonelapcare@ozonesoftsolutions.com' },
     { icon: FaWhatsapp, title: 'WhatsApp', info: '+91 8962872285', sub: 'Quick support on WhatsApp', href: 'https://wa.me/918962872285' },
     { icon: FiMapPin, title: 'Visit Us', info: '306 b-block, Silver Mall, RNT Marg', sub: 'Indore MP – 452001', href: '#' },
   ]

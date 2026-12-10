@@ -32,7 +32,7 @@ const content = {
       { heading: 'Data Security', body: 'We implement industry-standard security measures including SSL encryption to protect your personal data.' },
       { heading: 'Cookies', body: 'We use cookies to enhance your browsing experience, analyze site traffic, and personalize content.' },
       { heading: 'Third-Party Services', body: 'We may share data with trusted third parties such as payment processors and delivery partners, solely for order fulfillment.' },
-      { heading: 'Your Rights', body: 'You have the right to access, update, or delete your personal data. Contact us at privacy@ozoneLapcare.com.' },
+      { heading: 'Your Rights', body: 'You have the right to access, update, or delete your personal data. Contact us at ozonelapcare@ozonesoftsolutions.com.' },
     ]
   }
 }
@@ -66,7 +66,7 @@ export default function StaticPages({ page = 'warranty' }) {
             </motion.div>
           ))}
           <div className="pt-6 border-t border-white/20 text-sm text-[#64748B]">
-            For any questions, contact us at <a href="mailto:support@ozoneLapcare.com" className="text-primary hover:underline">support@ozoneLapcare.com</a>
+            For any questions, contact us at <a href="mailto:ozonelapcare@ozonesoftsolutions.com" className="text-primary hover:underline">ozonelapcare@ozonesoftsolutions.com</a>
           </div>
         </div>
       </div>

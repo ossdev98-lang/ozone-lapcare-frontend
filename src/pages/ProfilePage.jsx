@@ -222,7 +222,7 @@ export function MyRepairBookingsPage() {
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(9)
     doc.text('306 B-Block, Silver Mall, RNT Marg, Indore MP - 452001', left, 58)
-    doc.text('Phone: +91 8962872285 | support@ozonelapcare.com', left, 72)
+    doc.text('Phone: +91 8962872285 | ozonelapcare@ozonesoftsolutions.com', left, 72)
 
     doc.setTextColor(255, 255, 255)
     doc.setFont('helvetica', 'bold')

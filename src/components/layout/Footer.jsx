@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { FiMail, FiPhone, FiMapPin, FiInstagram, FiFacebook, FiTwitter, FiYoutube } from 'react-icons/fi'
+import { FiMail, FiPhone, FiMapPin, FiInstagram, FiFacebook, FiYoutube } from 'react-icons/fi'
 
 export default function Footer() {
   return (
@@ -26,7 +26,7 @@ export default function Footer() {
               Premium laptops, accessories, and repair services. Trusted by 1,000+ customers across India.
             </p>
             <div className="flex gap-2">
-              {[{ icon: FiInstagram, href: 'https://www.instagram.com/ozonelapcare?utm_source=ig_web_button_share_sheet&stkn=ZDNlZDc0MzIxNw==' }, { icon: FiFacebook, href: 'https://www.facebook.com/ozonelapcare' }].map(({ icon: Icon, href }, i) => (
+              {[{ icon: FiInstagram, href: 'https://www.instagram.com/ozonelapcare?utm_source=ig_web_button_share_sheet&stkn=ZDNlZDc0MzIxNw==' }, { icon: FiFacebook, href: 'https://www.facebook.com/ozonelapcare' }, { icon: FiYoutube, href: 'https://www.youtube.com/@ozonelapcare/' }].map(({ icon: Icon, href }, i) => (
                 <motion.a key={i} href={href} whileHover={{ scale: 1.1, y: -2 }}
                   className="w-8 h-8 rounded-lg bg-white/10 hover:bg-primary/60 flex items-center justify-center transition-all duration-200">
                   <Icon className="w-3.5 h-3.5" />
@@ -79,7 +79,9 @@ export default function Footer() {
                 </li>
                 <li className="flex items-center gap-2 text-slate-400 text-[11px] md:text-sm">
                   <FiMail className="w-3.5 h-3.5 text-secondary shrink-0" />
-                  support@ozonelapcare.com
+                  <a href="mailto:ozonelapcare@ozonesoftsolutions.com" className="hover:text-white transition-colors">
+                    ozonelapcare@ozonesoftsolutions.com
+                  </a>
                 </li>
               </ul>
             </div>
